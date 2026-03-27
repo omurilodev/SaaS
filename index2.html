@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoPost SaaS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+
+  <script>
+   tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50: '#F9F9F9',  // Fundo principal (Off-white)
+          100: '#EAEAEA', // Cards secundários
+          500: '#6366f1', // Indigo original
+          900: '#010101', // Preto absoluto para botões/cards
+          700: '#2D2D2D', // Cinza escuro para bordas
+        }
+      },
+      borderRadius: {
+        '2xl': '24px',
+        '3xl': '32px',
+      }
+    }
+  }
+}
+  </script>
+
+
+
+</head>
+
+<body class="bg-brand-900 text-gray-100 font-sans antialiased min-h-screen flex flex-col md:flex-row">
+
+  <!-- Mobile Header -->
+  <header class="md:hidden bg-brand-800 border-b border-brand-700 px-4 py-4 flex justify-end items-center z-50">
+    <button id="btnMobileMenu" class="p-2 text-gray-400 hover:text-white transition-colors">
+      <i class="ph ph-list text-3xl"></i>
+    </button>
+  </header>
+
+  <!-- Mobile Menu Overlay -->
+  <div id="mobileMenuOverlay" class="fixed inset-0 bg-black/40 backdrop-blur-md z-[60] hidden transition-opacity duration-300 opacity-0">
+    <div id="mobileMenuContent" class="absolute right-0 top-0 h-full w-72 bg-brand-800 border-l border-brand-700 p-6 transform translate-x-full transition-transform duration-300">
+      <div class="flex justify-between items-center mb-8">
+        <span class="font-bold text-xl">Menu</span>
+        <button id="btnCloseMobileMenu" class="p-2 text-gray-400 hover:text-white">
+          <i class="ph ph-x text-2xl"></i>
+        </button>
+      </div>
+      <nav class="space-y-4">
+        <a href="#" id="btnMobileAgendar" class="flex items-center px-4 py-4 bg-brand-500/10 text-brand-500 rounded-xl font-medium transition-colors">
+          <i class="ph ph-calendar-plus text-2xl mr-4"></i> Novo Agendamento
+        </a>
+        <a href="#" id="btnMobileFila" class="flex items-center px-4 py-4 text-gray-400 hover:text-white hover:bg-brand-700 rounded-xl transition-colors">
+          <i class="ph ph-list-dashes text-2xl mr-4"></i> Fila de Posts
+        </a>
+      </nav>
+    </div>
+  </div>
+
+  <aside class="w-64 bg-brand-800 border-r border-brand-700 hidden md:flex flex-col">
+    
+    <nav class="flex-1 px-4 py-6 space-y-2">
+      <a href="#" id="btnMenuAgendar" class="flex items-center px-4 py-3 bg-brand-500/10 text-brand-500 rounded-lg font-medium transition-colors">
+        <i class="ph ph-calendar-plus text-xl mr-3"></i> Novo Agendamento
+      </a>
+      <a href="#" id="btnMenuFila" class="flex items-center px-4 py-3 text-gray-400 hover:text-white hover:bg-brand-700/50 rounded-lg transition-colors">
+        <i class="ph ph-list-dashes text-xl mr-3"></i> Fila de Stories
+      </a>
+      
+    </nav>
+  </aside>
+
+  <main class="flex-1 p-4 md:p-8 md:py-4 md:px-20 overflow-y-auto">
+    <header class="mb-10 flex justify-between items-center">
+      <div>
+        <h1 id="pageTitle" class="text-3xl font-bold">Agendar Story</h1>
+        <p id="pageSubtitle" class="text-gray-400 mt-1">Faça o upload da mídia e escolha o horário da postagem.</p>
+      </div>
+    </header>
+
+    <div id="telaAgendar" class="max-w-3xl bg-brand-800 border border-brand-700 rounded-2xl p-6 shadow-2xl">
+      <form id="uploadForm" class="space-y-8">
+        <div>
+          <label class="block text-sm font-medium text-gray-300 mb-2">Mídia (Foto ou Vídeo 9:16)</label>
+          <div id="dropzone" class="border-2 border-dashed border-brand-700 rounded-xl p-12 text-center hover:border-brand-500 hover:bg-brand-500/5 transition-all cursor-pointer group">
+            <input type="file" id="fileInput" class="hidden" accept="image/png, image/jpeg, video/mp4">
+            <i class="ph ph-cloud-arrow-up text-5xl text-gray-500 group-hover:text-brand-500 mb-4 transition-colors"></i>
+            <p class="text-lg font-medium text-gray-200" id="dropzoneText">Arraste seu arquivo aqui ou clique para buscar</p>
+            <p class="text-sm text-gray-500 mt-2">MP4, PNG ou JPG (Máx. 100MB)</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">Data da Postagem</label>
+            <input type="date" id="dateInput" required class="w-full bg-brand-900 border border-brand-700 text-white rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-shadow">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-300 mb-2">Horário</label>
+            <input type="time" id="timeInput" required class="w-full bg-brand-900 border border-brand-700 text-white rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-shadow">
+          </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-bold text-lg py-4 rounded-xl shadow-lg shadow-brand-500/30 transition-all flex justify-center items-center">
+          <i class="ph ph-paper-plane-tilt mr-2"></i> Agendar Publicação
+        </button>
+
+        <div id="successMsg" class="hidden bg-green-500/20 border border-green-500/50 text-green-400 px-4 py-3 rounded-lg text-center font-medium mt-4">
+          Mídia agendada com sucesso! O robô cuidará do resto.
+        </div>
+      </form>
+    </div>
+
+    <div id="telaFila" class="hidden max-w-4xl">
+      <div class="bg-brand-800 border border-brand-700 rounded-2xl shadow-2xl overflow-hidden">
+        <div class="px-6 py-4 border-b border-brand-700 bg-brand-800/50 flex justify-between items-center">
+          <h2 class="text-xl font-bold text-white">Próximos Envios</h2>
+          <button id="btnAtualizarFila" class="text-brand-500 hover:text-brand-400 text-sm font-medium flex items-center transition-colors">
+            <i class="ph ph-arrows-clockwise mr-1"></i> Atualizar
+          </button>
+        </div>
+        <div id="listaStories" class="divide-y divide-brand-700">
+          <div class="p-8 text-center text-gray-400 italic">Carregando agendamentos...</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // 1. Configurações Supabase
+    const supabaseUrl = 'https://ltkgrfelgwrsjdnszaey.supabase.co';
+    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx0a2dyZmVsZ3dyc2pkbnN6YWV5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ0NDUzNjgsImV4cCI6MjA5MDAyMTM2OH0.CO6nl6BAZRaSbVblMLChK5bdb2TaCKeougUsSOwsmD8';
+    const supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+    // 2. Elementos da Interface
+    const btnMenuAgendar = document.getElementById('btnMenuAgendar');
+    const btnMenuFila = document.getElementById('btnMenuFila');
+    const btnMobileAgendar = document.getElementById('btnMobileAgendar');
+    const btnMobileFila = document.getElementById('btnMobileFila');
+    const btnMobileMenu = document.getElementById('btnMobileMenu');
+    const btnCloseMobileMenu = document.getElementById('btnCloseMobileMenu');
+    const mobileMenuOverlay = document.getElementById('mobileMenuOverlay');
+    const mobileMenuContent = document.getElementById('mobileMenuContent');
+    
+    const telaAgendar = document.getElementById('telaAgendar');
+    const telaFila = document.getElementById('telaFila');
+    const pageTitle = document.getElementById('pageTitle');
+    const pageSubtitle = document.getElementById('pageSubtitle');
+    const listaStories = document.getElementById('listaStories');
+    const btnAtualizarFila = document.getElementById('btnAtualizarFila');
+
+    // Lógica do Menu Mobile
+    function toggleMobileMenu(open) {
+      if (open) {
+        mobileMenuOverlay.classList.remove('hidden');
+        setTimeout(() => {
+          mobileMenuOverlay.classList.remove('opacity-0');
+          mobileMenuContent.classList.remove('translate-x-full');
+        }, 10);
+      } else {
+        mobileMenuOverlay.classList.add('opacity-0');
+        mobileMenuContent.classList.add('translate-x-full');
+        setTimeout(() => {
+          mobileMenuOverlay.classList.add('hidden');
+        }, 300);
+      }
+    }
+
+    btnMobileMenu.addEventListener('click', () => toggleMobileMenu(true));
+    btnCloseMobileMenu.addEventListener('click', () => toggleMobileMenu(false));
+    mobileMenuOverlay.addEventListener('click', (e) => {
+      if (e.target === mobileMenuOverlay) toggleMobileMenu(false);
+    });
+
+    // 3. Lógica das Abas
+    function alternarAba(aba) {
+      if (aba === 'agendar') {
+        telaAgendar.classList.remove('hidden');
+        telaFila.classList.add('hidden');
+        pageTitle.innerText = "Agendar Story";
+        pageSubtitle.innerText = "Faça o upload da mídia e escolha o horário da postagem.";
+        
+        // Desktop
+        btnMenuAgendar.classList.add('bg-brand-500/10', 'text-brand-500');
+        btnMenuAgendar.classList.remove('text-gray-400');
+        btnMenuFila.classList.remove('bg-brand-500/10', 'text-brand-500');
+        btnMenuFila.classList.add('text-gray-400');
+
+        // Mobile
+        btnMobileAgendar.classList.add('bg-brand-500/10', 'text-brand-500');
+        btnMobileAgendar.classList.remove('text-gray-400');
+        btnMobileFila.classList.remove('bg-brand-500/10', 'text-brand-500');
+        btnMobileFila.classList.add('text-gray-400');
+      } else {
+        telaAgendar.classList.add('hidden');
+        telaFila.classList.remove('hidden');
+        pageTitle.innerText = "Fila de Postagens";
+        pageSubtitle.innerText = "Acompanhe o status dos seus Stories agendados.";
+
+        // Desktop
+        btnMenuFila.classList.add('bg-brand-500/10', 'text-brand-500');
+        btnMenuFila.classList.remove('text-gray-400');
+        btnMenuAgendar.classList.remove('bg-brand-500/10', 'text-brand-500');
+        btnMenuAgendar.classList.add('text-gray-400');
+
+        // Mobile
+        btnMobileFila.classList.add('bg-brand-500/10', 'text-brand-500');
+        btnMobileFila.classList.remove('text-gray-400');
+        btnMobileAgendar.classList.remove('bg-brand-500/10', 'text-brand-500');
+        btnMobileAgendar.classList.add('text-gray-400');
+        
+        carregarFila();
+      }
+    }
+
+    btnMenuAgendar.addEventListener('click', (e) => { e.preventDefault(); alternarAba('agendar'); });
+    btnMenuFila.addEventListener('click', (e) => { e.preventDefault(); alternarAba('fila'); });
+    
+    btnMobileAgendar.addEventListener('click', (e) => { 
+      e.preventDefault(); 
+      alternarAba('agendar'); 
+      toggleMobileMenu(false);
+    });
+    btnMobileFila.addEventListener('click', (e) => { 
+      e.preventDefault(); 
+      alternarAba('fila'); 
+      toggleMobileMenu(false);
+    });
+
+    btnAtualizarFila.addEventListener('click', (e) => { e.preventDefault(); carregarFila(); });
+
+   // 4. Lógica de Busca e Gestão da Fila (Supabase)
+    async function carregarFila() {
+      listaStories.innerHTML = '<div class="p-12 text-center text-gray-500"><i class="ph ph-spinner animate-spin text-3xl mb-3"></i><p>A sincronizar com a base de dados...</p></div>';
+      
+      try {
+        const { data, error } = await supabaseClient
+          .from('fila_stories')
+          .select('*')
+          .order('data_agendamento', { ascending: true });
+
+        if (error) throw error;
+
+        if (data.length === 0) {
+          listaStories.innerHTML = '<div class="p-12 text-center text-gray-500"><i class="ph ph-calendar-blank text-4xl mb-4 opacity-20"></i><p>Nenhum agendamento encontrado.</p></div>';
+          return;
+        }
+
+        listaStories.innerHTML = '';
+        data.forEach(item => {
+          const dataBr = new Date(item.data_agendamento).toLocaleString('pt-PT');
+          const isPublicado = item.status === 'publicado';
+          const icon = item.tipo_midia === 'VIDEO' ? 'ph-video-camera' : 'ph-image';
+          
+          listaStories.innerHTML += `
+            <div class="px-6 py-5 flex items-center justify-between hover:bg-brand-700/10 transition-colors group">
+              <div class="flex items-center space-x-4">
+                <div class="h-12 w-12 rounded-xl bg-brand-900 border border-brand-700 flex items-center justify-center text-brand-500">
+                  <i class="ph ${icon} text-2xl"></i>
+                </div>
+                <div>
+                  <p class="font-bold text-gray-100">${item.caminho_midia.substring(0, 20)}...</p>
+                  <p class="text-sm text-gray-400">${dataBr}</p>
+                </div>
+              </div>
+              <div class="flex items-center space-x-3">
+                <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest border ${isPublicado ? 'bg-green-500/10 text-green-400 border-green-500/20' : 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20'}">
+                  ${item.status}
+                </span>
+                
+                <button onclick="apagarAgendamento(${item.id}, '${item.caminho_midia}')" class="p-2 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-all opacity-0 group-hover:opacity-100 focus:opacity-100" title="Cancelar e Apagar">
+                  <i class="ph ph-trash text-xl"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        });
+      } catch (err) {
+        listaStories.innerHTML = `<div class="p-8 text-red-400 text-center">Erro ao carregar dados: ${err.message}</div>`;
+      }
+    }
+
+    // Nova Função Global para Apagar
+    window.apagarAgendamento = async function(id, caminho_midia) {
+        const confirmacao = confirm("Tem a certeza que deseja cancelar e apagar este agendamento?");
+        if (!confirmacao) return;
+
+        // Feedback no botão de atualizar
+        const btnOriginal = btnAtualizarFila.innerHTML;
+        btnAtualizarFila.innerHTML = '<i class="ph ph-spinner animate-spin mr-1"></i> A apagar...';
+
+        try {
+            // 1. Apaga da Base de Dados
+            const { error: dbError } = await supabaseClient
+                .from('fila_stories')
+                .delete()
+                .eq('id', id);
+
+            if (dbError) throw dbError;
+
+            // 2. Apaga o ficheiro do Storage (Bucket)
+            const { error: storageError } = await supabaseClient
+                .storage
+                .from('ig-stories')
+                .remove([caminho_midia]);
+
+            if (storageError) {
+                console.warn("Aviso: O ficheiro não pôde ser apagado do storage, mas o agendamento foi cancelado.", storageError);
+            }
+
+            // Recarrega a fila atualizada
+            carregarFila();
+            
+        } catch (error) {
+            alert("Ocorreu um erro ao apagar: " + error.message);
+        } finally {
+            btnAtualizarFila.innerHTML = btnOriginal;
+        }
+    };
+
+  // 5. Lógica de Upload (Formulário) - COM FEEDBACK TURBINADO
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('fileInput');
+    const dropzoneText = document.getElementById('dropzoneText');
+    const form = document.getElementById('uploadForm');
+    const successMsg = document.getElementById('successMsg');
+    const submitBtn = document.getElementById('submitBtn');
+    let selectedFile = null;
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        selectedFile = e.target.files[0];
+        dropzoneText.innerHTML = `<span class="text-brand-500 font-bold">${selectedFile.name}</span> selecionado!`;
+        dropzone.classList.add('border-brand-500', 'bg-brand-500/5');
+      }
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!selectedFile) return alert("Por favor, selecione um arquivo primeiro!");
+
+      const dataAgendada = document.getElementById('dateInput').value;
+      const horaAgendada = document.getElementById('timeInput').value;
+      const dataHoraIso = new Date(`${dataAgendada}T${horaAgendada}:00`).toISOString();
+      const nomeArquivoUnico = `${Date.now()}-${selectedFile.name.replace(/\s+/g, '_')}`;
+      const tipoMidia = selectedFile.type.includes('video') ? 'VIDEO' : 'FOTO';
+
+      // ESTADO: CARREGANDO
+      submitBtn.innerHTML = '<i class="ph ph-spinner animate-spin mr-2"></i> Enviando para o banco de dados...';
+      submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+      submitBtn.disabled = true;
+
+      try {
+        const { error: upErr } = await supabaseClient.storage.from('ig-stories').upload(nomeArquivoUnico, selectedFile);
+        if (upErr) throw upErr;
+
+        const { error: insErr } = await supabaseClient.from('fila_stories').insert([{
+          caminho_midia: nomeArquivoUnico,
+          tipo_midia: tipoMidia,
+          data_agendamento: dataHoraIso,
+          status: 'pendente',
+          ordem: 1
+        }]);
+        if (insErr) throw insErr;
+
+        // ESTADO: SUCESSO (Feedback Visual no Botão)
+        submitBtn.innerHTML = '<i class="ph ph-check-circle-fill mr-2"></i> Agendado com Sucesso!';
+        submitBtn.classList.replace('bg-brand-600', 'bg-green-600');
+        submitBtn.classList.replace('hover:bg-brand-500', 'hover:bg-green-500');
+        successMsg.classList.remove('hidden');
+
+        // Reset suave após 3 segundos
+        setTimeout(() => {
+          form.reset();
+          successMsg.classList.add('hidden');
+          
+          // Volta o botão ao normal
+          submitBtn.innerHTML = '<i class="ph ph-paper-plane-tilt mr-2"></i> Agendar Publicação';
+          submitBtn.classList.replace('bg-green-600', 'bg-brand-600');
+          submitBtn.classList.replace('hover:bg-green-500', 'hover:bg-brand-500');
+          submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+          submitBtn.disabled = false;
+          
+          selectedFile = null;
+          dropzoneText.innerHTML = "Arraste seu arquivo aqui ou clique para buscar";
+          dropzone.classList.remove('border-brand-500', 'bg-brand-500/5');
+        }, 3000);
+
+      } catch (err) {
+        // ESTADO: ERRO
+        console.error(err);
+        submitBtn.innerHTML = '<i class="ph ph-warning-circle mr-2"></i> Erro ao enviar';
+        submitBtn.classList.replace('bg-brand-600', 'bg-red-600');
+        alert("Erro: " + err.message);
+        
+        setTimeout(() => {
+            submitBtn.innerHTML = '<i class="ph ph-paper-plane-tilt mr-2"></i> Tentar Novamente';
+            submitBtn.classList.replace('bg-red-600', 'bg-brand-600');
+            submitBtn.disabled = false;
+        }, 3000);
+      }
+    });
+  </script>
+</body>
+</html>
